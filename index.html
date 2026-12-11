@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Peta Kawasan PT. Jatikalen Industri Estat Nganjuk</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #202833; display: flex; flex-direction: column; }
+    header { padding: 12px 18px; border-bottom: 1px solid #e5e7eb; background: #fff; }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .subtitle { margin-top: 4px; font-size: 12px; color: #687385; }
+    #map { flex: 1; min-height: 300px; width: 100%; background: #e5e7eb; }
+    footer { padding: 7px 12px; text-align: center; font-size: 11px; color: #687385; background: #fff; border-top: 1px solid #e5e7eb; }
+    .leaflet-control-layers { border: 0 !important; border-radius: 8px !important; box-shadow: 0 2px 12px rgba(0,0,0,.16) !important; }
+    .leaflet-control-layers-expanded { padding: 10px 12px; }
+    .map-note { background: rgba(255,255,255,.95); padding: 8px 10px; border-radius: 7px;
+      box-shadow: 0 1px 8px rgba(0,0,0,.15); font-size: 12px; line-height: 1.45; max-width: 270px; }
+    .pdf-link {
+      position: absolute; z-index: 1000; right: 16px; bottom: 24px;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 15px; border-radius: 8px;
+      color: #fff; background: #176b55; text-decoration: none;
+      font-size: 13px; font-weight: 700;
+      box-shadow: 0 2px 10px rgba(0,0,0,.2);
+    }
+    .pdf-link:hover { background: #105440; }
+
+    @media (max-width: 600px) { header { padding: 10px 12px; } h1 { font-size: 15px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Peta Kawasan PT. Jatikalen Industri Estat Nganjuk</h1>
+    <div class="subtitle">Pratinjau peta digital · Pilih peta dasar dan layer di kanan atas</div>
+  </header>
+
+  <div id="map" aria-label="Peta kawasan"></div>
+  <a class="pdf-link" href="./dokumen.html">
+    Buka Halaman Dokumen
+  </a>
+  <footer>Data sementara dari Koordinat.csv · Sistem koordinat asal: DGN95 / TM-3 Zona 49.2</footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    // Pusat awal kawasan; batas akan otomatis menyesuaikan setelah GeoJSON dimuat.
+    const map = L.map("map", {
+      zoomControl: true,
+      minZoom: 3,
+      maxZoom: 22,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      wheelPxPerZoomLevel: 60
+    }).setView([-7.5166, 112.1045], 15);
+
+    const jalan = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 22,
+      maxNativeZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    });
+
+    // Citra satelit Esri World Imagery; atribusi wajib ditampilkan.
+    const satelit = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 22,
+        maxNativeZoom: 19,
+        attribution: "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+      }
+    );
+
+    jalan.addTo(map);
+
+    fetch("./data/peta.geojson")
+      .then(response => {
+        if (!response.ok) throw new Error("File data/peta.geojson tidak ditemukan.");
+        return response.json();
+      })
+      .then(data => {
+        const batas = L.geoJSON(data, {
+          style: {
+            color: "#e11d48",
+            weight: 3,
+            opacity: 0.95,
+            fillColor: "#f97316",
+            fillOpacity: 0.20
+          }
+        }).addTo(map);
+
+        if (batas.getBounds().isValid()) {
+          map.fitBounds(batas.getBounds(), { padding: [28, 28] });
+        }
+
+        const baseMaps = {
+          "Peta Jalan (OpenStreetMap)": jalan,
+          "Peta Satelit": satelit
+        };
+        const overlays = {
+          "Batas Kawasan (data SHP)": batas
+        };
+        L.control.layers(baseMaps, overlays, { collapsed: false, position: "topright" }).addTo(map);
+
+        const note = L.control({ position: "bottomleft" });
+        note.onAdd = function() {
+          const div = L.DomUtil.create("div", "map-note");
+          div.innerHTML = "<strong>Pratinjau sementara</strong><br>Garis batas dibuat dari 49 titik pada Koordinat.csv. Data SHP final dapat menggantikan layer ini setelah diterima.";
+          return div;
+        };
+        note.addTo(map);
+      })
+      .catch(error => {
+        console.error(error);
+        alert("Data peta belum dapat dimuat. Pastikan folder data/peta.geojson tersedia dan jalankan melalui Live Server.");
+      });
+  </script>
+</body>
+</html>
